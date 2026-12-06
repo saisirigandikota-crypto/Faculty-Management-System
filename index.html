@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VVITU Faculty Management System</title>
+<style>
+:root{--o:#b8400f;--od:#8f2f08;--g:#e9a825;--bg:#f6f2ee;--c:#fff;--t:#2a211c;--m:#74675e;--l:#e3d9d0;--ok:#1d7a46;--no:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;margin:0 0 .4em;line-height:1.2}
+h2{font-size:1.5rem}h3{font-size:1.1rem}
+header{background:var(--o);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header .logo{width:40px;height:40px;border-radius:50%;background:var(--g);color:var(--od);font:700 12px Georgia,serif;display:grid;place-items:center}
+header h1{font-size:1.2rem;margin:0}header small{opacity:.85;display:block}
+header .who{margin-left:auto;text-align:right;font-size:.85rem}
+button,.btn{font:inherit;cursor:pointer;border:0;border-radius:6px;padding:8px 14px;background:var(--o);color:#fff}
+button:hover{background:var(--od)}button.ghost{background:transparent;color:inherit;border:1px solid currentColor}
+button.no{background:var(--no)}button.ok{background:var(--ok)}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.layout{display:grid;grid-template-columns:200px 1fr;min-height:calc(100vh - 70px)}
+nav{background:var(--c);border-right:1px solid var(--l);padding:12px 8px}
+nav a{display:block;padding:9px 12px;border-radius:6px;color:var(--t);text-decoration:none;cursor:pointer;margin-bottom:2px}
+nav a.on{background:var(--o);color:#fff}nav a:hover:not(.on){background:var(--bg)}
+nav .badge{float:right;background:var(--g);color:var(--od);border-radius:10px;padding:0 7px;font-size:.75rem;font-weight:700}
+main{padding:22px;max-width:1000px;width:100%}
+.card{background:var(--c);border:1px solid var(--l);border-radius:8px;padding:16px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.stat b{display:block;font:700 1.8rem Georgia,serif;color:var(--o)}.stat span{color:var(--m);font-size:.85rem}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--l);vertical-align:middle}
+th{font-size:.8rem;color:var(--m);font-weight:600}
+.wrap{overflow-x:auto}
+input,select,textarea{font:inherit;padding:8px;border:1px solid #cfc3b8;border-radius:6px;width:100%;background:#fff}
+label{display:block;font-size:.85rem;color:var(--m);margin:10px 0 3px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 14px}
+.pill{display:inline-block;border-radius:12px;padding:1px 10px;font-size:.78rem;background:#f1e5d8;color:var(--od)}
+.pill.ok{background:#dff1e6;color:var(--ok)}.pill.no{background:#f7dedc;color:var(--no)}
+.bar{height:10px;border-radius:5px;background:var(--l);overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}.bar i.over{background:var(--no)}
+.steps{display:flex;gap:10px;flex-wrap:wrap}.steps div{flex:1;min-width:170px;border-left:3px solid var(--g);padding:2px 10px;color:var(--m)}
+.tt td{text-align:center;font-size:.8rem;min-width:70px;border:1px solid var(--l);padding:10px 4px}
+.c0{background:#fde9b8}.c1{background:#f7c6c0}.c2{background:#c8e6d0}.c3{background:#c9dcf5}.c4{background:#e3d0f2}
+.key span{display:inline-block;margin:4px 6px 0 0;padding:2px 10px;border-radius:4px;font-size:.8rem}
+.login{max-width:400px;margin:8vh auto;padding:0 16px}
+.err{color:var(--no);min-height:1.3em;font-size:.88rem;margin:8px 0}
+.chips button{margin:4px 4px 0 0;padding:5px 10px;font-size:.82rem}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--t);color:#fff;padding:10px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
+#toast.show{opacity:1}
+@media(max-width:700px){.layout{grid-template-columns:1fr}nav{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--l)}nav a{white-space:nowrap}main{padding:14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div><div id="toast" role="status" aria-live="polite"></div>
+<script>
+/* ---------- Data model ---------- */
+const MAXH = 18, KEY = "vvitu-fms-v3", TODAY = new Date().toISOString().slice(0, 10);
+const LT = { CL: "Casual leave", EL: "Earned leave", ML: "Medical leave", OD: "On duty" };
+const ST = { hod: "Awaiting HOD", adm: "Awaiting Admin Office", ok: "Approved", no: "Rejected" };
+const ROLE = { fac: "Faculty member", hod: "Head of Department", adm: "Administrative Office" };
+const SUB = { JAVA: "Object Oriented Programming in Java", DMS: "Database Management Systems", DSA: "Data Structures & Algorithms", CCA: "Cloud Computing & Architecture", CV: "Computer Vision" };
+const SK = Object.keys(SUB), DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const ADM = { pw: "admin@123" };
+let F = [
+  { id: "VVIT-AD-0001", n: "K.P. Babu", hod: 1, des: "Professor & HOD, CSE (AI & DS)", q: "M.Tech, Ph.D.", j: "2014-06-12", e: "kpbabu@vvit.example", m: "+91 98480 10001", bal: { CL: 12, EL: 15, ML: 10 }, pw: "babu@123", subs: [["DSA", 5], ["CCA", 4]] },
+  { id: "VVIT-AD-0002", n: "Mounika", des: "Research Scholar, CSE (AI & DS)", q: "M.Tech, Ph.D. (pursuing)", j: "2023-08-01", e: "mounika@vvit.example", m: "+91 98480 10002", bal: { CL: 10, EL: 8, ML: 10 }, pw: "mounika@123", subs: [["JAVA", 6], ["DMS", 5], ["CV", 4]] },
+  { id: "VVIT-AD-0003", n: "S. Lakshmi", des: "Assistant Professor, CSE", q: "M.Tech", j: "2019-07-15", e: "lakshmi@vvit.example", m: "+91 98480 10003", bal: { CL: 12, EL: 15, ML: 10 }, pw: "lakshmi@123", subs: [["DMS", 6], ["DSA", 6], ["JAVA", 4]] }
+];
+let L = [{ id: "LV-2041", f: "VVIT-AD-0002", t: "CL", a: "2026-11-26", b: "2026-11-27", w: "Family function", s: "hod" },
+         { id: "LV-2040", f: "VVIT-AD-0003", t: "ML", a: "2026-11-10", b: "2026-11-11", w: "Medical check-up", s: "ok" }];
+const S = { v: "dash", r: "", u: null, tf: null, q: "" }, $ = (id) => document.getElementById(id);
+const cl = (x) => x.replace(/[<>"&]/g, "").trim();
+const fa = (id) => F.find((f) => f.id == id), hrs = (f) => f.subs.reduce((a, s) => a + s[1], 0);
+const days = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5) + 1;
+const me = () => (S.r == "adm" ? null : fa(S.u));
+
+/* ---------- Persistence (localStorage) ---------- */
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ F, L, A: ADM.pw })); } catch (e) {} }
+try { const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d) { F = d.F; L = d.L; ADM.pw = d.A || ADM.pw; } } catch (e) {}
+function resetDemo() { try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); }
+function toast(m) { const t = $("toast"); t.textContent = m; t.className = "show"; clearTimeout(toast.h); toast.h = setTimeout(() => (t.className = ""), 3200); }
+
+/* ---------- Auth ---------- */
+function fill(u, p) { $("lu").value = u; $("lp").value = p; }
+function signin(e) {
+  e.preventDefault();
+  const u = $("lu").value.trim().toLowerCase(), p = $("lp").value,
+    f = F.find((x) => (x.id.toLowerCase() == u || x.e.toLowerCase() == u) && x.pw == p);
+  if (u == "admin" && p == ADM.pw) { S.u = "admin"; S.r = "adm"; S.tf = F[0].id; }
+  else if (f) { S.u = f.id; S.r = f.hod ? "hod" : "fac"; S.tf = f.id; }
+  else return ($("lerr").textContent = "Incorrect ID or password. Check both and try again.");
+  toast("Signed in as " + (S.r == "adm" ? "Admin Office" : f.n)); go("dash");
+}
+function logout() { S.u = null; S.r = ""; go("dash"); }
+
+/* ---------- Routing ---------- */
+const NAV = { fac: ["dash", "tt", "wl", "lv", "pro"], hod: ["dash", "dir", "tt", "wl", "lv", "pro"], adm: ["dash", "dir", "tt", "wl", "lv", "add"] };
+const TITLE = { dash: "Dashboard", dir: "Faculty directory", tt: "Timetable", wl: "Workload", lv: "Leave", pro: "My profile", add: "Add faculty" };
+function go(v) { if (S.u === null) v = "login"; if (v != "login" && !NAV[S.r].includes(v)) v = "dash"; S.v = v; render(); window.scrollTo(0, 0); }
+function render() {
+  if (S.u === null) { $("app").innerHTML = loginV(); return; }
+  const f = me(), pc = pend().length && S.r != "fac" ? pend().length : 0;
+  $("app").innerHTML = `<header><div class="logo">VVITU</div><div><h1>Faculty Management System</h1><small>VVIT University, Nambur</small></div>
+  <div class="who">${f ? f.n : "Admin Office"}<br>${ROLE[S.r]} <button class="ghost" onclick="logout()">Sign out</button></div></header>
+  <div class="layout"><nav aria-label="Main">${NAV[S.r].map((k) => `<a class="${S.v == k ? "on" : ""}" tabindex="0" onclick="go('${k}')" onkeydown="if(event.key=='Enter')go('${k}')">${TITLE[k]}${k == "lv" && pc ? `<span class="badge">${pc}</span>` : ""}</a>`).join("")}</nav>
+  <main>${{ dash, dir, tt, wl, lv, pro, add }[S.v]()}</main></div>`;
+}
+
+/* ---------- Views ---------- */
+function loginV() {
+  return `<div class="login card"><h2>Faculty sign in</h2><p style="color:var(--m)">Use your Faculty ID or email.</p>
+  <form onsubmit="signin(event)"><label for="lu">Faculty ID or email</label><input id="lu" autocomplete="username" required>
+  <label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password" required>
+  <div class="err" id="lerr" role="alert"></div><button style="width:100%">Sign in</button></form>
+  <p style="margin:16px 0 0;font-size:.85rem;color:var(--m)">Demo accounts. Select one to fill the form.</p>
+  <div class="chips"><button class="ghost" style="color:var(--o)" onclick="fill('mounika@vvit.example','mounika@123')">Mounika (Faculty)</button>
+  <button class="ghost" style="color:var(--o)" onclick="fill('kpbabu@vvit.example','babu@123')">K.P. Babu (HOD)</button>
+  <button class="ghost" style="color:var(--o)" onclick="fill('admin','admin@123')">Admin Office</button></div>
+  <p style="font-size:.78rem;color:var(--m)">Demo passwords are checked in this browser only. Data is saved in this browser; <a href="#" onclick="resetDemo();return false">reset demo data</a>.</p></div>`;
+}
+function dash() {
+  const f = me(), p = pend(), open = L.filter((l) => l.s == "hod" || l.s == "adm");
+  const stats = S.r == "fac"
+    ? [[hrs(f) + " h", "Weekly teaching load (limit " + MAXH + ")"], [f.subs.length, "Subjects"], [f.bal.CL + " / " + f.bal.EL + " / " + f.bal.ML, "Casual / earned / medical days left"]]
+    : [[F.length, "Faculty members"], [F.filter((x) => hrs(x) > MAXH).length, "Over the weekly limit"], [p.length, "Requests waiting for you"]];
+  return `<h2>Welcome${f ? ", " + f.n : ""}</h2><div class="grid">${stats.map((s) => `<div class="card stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join("")}</div>
+  <div class="card"><h3>${S.r == "fac" ? "Your open requests" : "Open requests"}</h3>${tbl(S.r == "fac" ? open.filter((l) => l.f == S.u) : open, false) || "<p>No open requests.</p>"}</div>
+  <div class="card"><h3>How a leave request moves</h3><div class="steps"><div>Faculty submits the request</div><div>HOD reviews and recommends</div><div>Admin Office approves or rejects</div></div></div>`;
+}
+function dir() {
+  const q = S.q.toLowerCase(), r = F.filter((f) => (f.n + f.id + f.des).toLowerCase().includes(q));
+  return `<h2>Faculty directory</h2><div class="card"><label for="sq">Search by name, ID or designation</label><input id="sq" value="${S.q}" oninput="S.q=cl(this.value);dirList()">
+  <div class="wrap" id="dl">${dirT(r)}</div></div>`;
+}
+function dirT(r) {
+  return `<table><tr><th>ID</th><th>Name</th><th>Designation</th><th>Hours</th><th></th></tr>${r.map((f) => `<tr><td>${f.id}</td><td>${f.n}</td><td>${f.des}</td><td>${hrs(f)}</td><td><button onclick="S.tf='${f.id}';go('tt')">Timetable</button></td></tr>`).join("") || "<tr><td colspan=5>No faculty match your search.</td></tr>"}</table>`;
+}
+function dirList() { const q = S.q.toLowerCase(); $("dl").innerHTML = dirT(F.filter((f) => (f.n + f.id + f.des).toLowerCase().includes(q))); }
+function sched(f) {
+  const g = {}; let k = 0;
+  f.subs.forEach((s, i) => { for (let h = 0; h < s[1]; h++) { let d = (k * 2 + i) % 6, p = (k * 3 + i) % 7, n = 0;
+    while (g[d + "-" + p] !== undefined && n++ < 42) { if (++p > 6) { p = 0; d = (d + 1) % 6; } } g[d + "-" + p] = i; k++; } });
+  return g;
+}
+function tt() {
+  const f = S.r == "fac" ? me() : fa(S.tf) || F[0], g = sched(f);
+  const pick = S.r == "fac" ? "" : `<label for="tp">Faculty member</label><select id="tp" onchange="S.tf=this.value;go('tt')">${F.map((x) => `<option value="${x.id}" ${x.id == f.id ? "selected" : ""}>${x.n}</option>`).join("")}</select>`;
+  let rows = "";
+  for (let d = 0; d < 6; d++) { rows += `<tr><th scope="row">${DAYS[d]}</th>`; for (let p = 0; p < 7; p++) { const i = g[d + "-" + p]; rows += i === undefined ? "<td></td>" : `<td class="c${SK.indexOf(f.subs[i][0]) % 5}">${f.subs[i][0]}</td>`; } rows += "</tr>"; }
+  return `<h2>Timetable: ${f.n}</h2><div class="card">${pick}<div class="wrap"><table class="tt"><tr><th></th>${[1, 2, 3, 4, 5, 6, 7].map((p) => `<th>P${p}</th>`).join("")}</tr>${rows}</table></div>
+  <div class="key">${f.subs.map((s) => `<span class="c${SK.indexOf(s[0]) % 5}">${s[0]}: ${SUB[s[0]]} (${s[1]} h)</span>`).join("")}</div></div>`;
+}
+function wl() {
+  const r = S.r == "fac" ? [me()] : F;
+  return `<h2>Workload</h2><div class="card"><p style="color:var(--m)">Weekly teaching limit is ${MAXH} hours.</p><div class="wrap"><table><tr><th>Faculty</th><th>Subjects</th><th>Hours / week</th><th style="width:30%">Load</th></tr>
+  ${r.map((f) => { const h = hrs(f); return `<tr><td>${f.n}</td><td>${f.subs.map((s) => s[0]).join(", ")}</td><td>${h} ${h > MAXH ? '<span class="pill no">Over limit</span>' : ""}</td><td><div class="bar"><i class="${h > MAXH ? "over" : ""}" style="width:${Math.min(100, (h / MAXH) * 100)}%"></i></div></td></tr>`; }).join("")}</table></div></div>`;
+}
+const pend = () => L.filter((l) => (S.r == "hod" ? l.s == "hod" && l.f != S.u : S.r == "adm" ? l.s == "adm" : l.f == S.u && (l.s == "hod" || l.s == "adm")));
+function tbl(rows, act) {
+  if (!rows.length) return "";
+  return `<div class="wrap"><table><tr><th>ID</th><th>Faculty</th><th>Type</th><th>Dates</th><th>Reason</th><th>Status</th>${act ? "<th></th>" : ""}</tr>${rows.map((l) => `<tr><td>${l.id}</td><td>${fa(l.f).n}</td><td>${LT[l.t]}</td><td>${l.a} to ${l.b} (${days(l.a, l.b)} d)</td><td>${l.w}</td>
+  <td><span class="pill ${l.s == "ok" ? "ok" : l.s == "no" ? "no" : ""}">${ST[l.s]}</span></td>${act ? `<td>${l.s == "hod" ? `<button class="ok" onclick="actL('${l.id}','adm')">Recommend</button> ` : `<button class="ok" onclick="actL('${l.id}','ok')">Approve</button> `}<button class="no" onclick="actL('${l.id}','no')">Reject</button></td>` : ""}</tr>`).join("")}</table></div>`;
+}
+function lv() {
+  const f = me(), mine = L.filter((l) => l.f == S.u), todo = S.r == "fac" ? [] : pend();
+  const form = S.r == "adm" ? "" : `<div class="card"><h3>Apply for leave</h3><p style="color:var(--m)">Balance: ${f.bal.CL} casual, ${f.bal.EL} earned, ${f.bal.ML} medical.</p>
+  <form onsubmit="apply(event)"><div class="row"><div><label for="lt">Leave type</label><select id="lt">${Object.keys(LT).map((k) => `<option value="${k}">${LT[k]}</option>`).join("")}</select></div>
+  <div><label for="la">From</label><input id="la" type="date" min="${TODAY}" required></div><div><label for="lb">To</label><input id="lb" type="date" min="${TODAY}" required></div></div>
+  <label for="lw">Reason</label><textarea id="lw" rows="2" required></textarea><p><button>Submit request</button></p></form></div>`;
+  return `<h2>Leave</h2>${form}${S.r != "fac" ? `<div class="card"><h3>Waiting for your decision</h3>${tbl(todo, true) || "<p>Nothing waiting. New requests will appear here.</p>"}</div>` : ""}
+  <div class="card"><h3>${S.r == "adm" ? "All requests" : "Your requests"}</h3>${tbl(S.r == "adm" ? L : mine, false) || "<p>No requests yet. Use the form above to apply.</p>"}</div>`;
+}
+function apply(e) {
+  e.preventDefault();
+  const a = $("la").value, b = $("lb").value, t = $("lt").value, n = days(a, b), f = me();
+  if (b < a) return toast("End date must be on or after the start date.");
+  const bl = f.bal[t];
+  if (bl !== undefined && n > bl) return toast(`Only ${bl} ${LT[t].toLowerCase()} day(s) left. Shorten the request.`);
+  L.unshift({ id: "LV-" + (2042 + L.length - 1), f: S.u, t, a, b, w: cl($("lw").value), s: S.r == "hod" ? "adm" : "hod" });
+  save(); toast(S.r == "hod" ? "Request submitted. Waiting for Admin Office." : "Request submitted. Waiting for HOD review."); go("lv");
+}
+function actL(id, s) {
+  const l = L.find((x) => x.id == id); l.s = s;
+  if (s == "ok" && fa(l.f).bal[l.t] !== undefined) fa(l.f).bal[l.t] = Math.max(0, fa(l.f).bal[l.t] - days(l.a, l.b));
+  save(); toast(s == "adm" ? "Recommended. Sent to the Admin Office." : s == "ok" ? "Approved. Leave balance updated." : "Request rejected."); go("lv");
+}
+function pro() {
+  const f = me(), r = [["Faculty ID", f.id], ["Designation", f.des], ["Qualification", f.q], ["Joined", f.j], ["Email", f.e], ["Phone", f.m], ["Weekly hours", hrs(f) + " of " + MAXH]];
+  return `<h2>${f.n}</h2><div class="card"><table>${r.map((x) => `<tr><th scope="row" style="width:35%">${x[0]}</th><td>${x[1]}</td></tr>`).join("")}</table></div>`;
+}
+function add() {
+  return `<h2>Add faculty</h2><div class="card"><form onsubmit="addF(event)"><div class="row"><div><label for="an">Full name</label><input id="an" required></div>
+  <div><label for="ad">Designation</label><input id="ad" required></div><div><label for="aq">Qualification</label><input id="aq" required></div>
+  <div><label for="aj">Joining date</label><input id="aj" type="date" required></div><div><label for="ae">Email</label><input id="ae" type="email" required></div>
+  <div><label for="am">Phone</label><input id="am" required></div></div><label>Subjects (4 hours per week each)</label>
+  ${SK.map((k) => `<label style="display:inline-block;margin-right:14px;color:var(--t)"><input type="checkbox" class="ak" value="${k}" style="width:auto"> ${k}</label>`).join("")}
+  <p><button>Create faculty record</button></p></form></div>`;
+}
+function addF(e) {
+  e.preventDefault();
+  const em = cl($("ae").value);
+  if (F.some((x) => x.e.toLowerCase() == em.toLowerCase())) return toast("A faculty member with this email already exists.");
+  const f = { id: "VVIT-AD-" + String(F.length + 1).padStart(4, "0"), n: cl($("an").value), des: cl($("ad").value), q: cl($("aq").value), j: $("aj").value, e: em, m: cl($("am").value),
+    bal: { CL: 12, EL: 15, ML: 10 }, pw: "Welcome@123", subs: [...document.querySelectorAll(".ak:checked")].map((x) => [x.value, 4]) };
+  F.push(f); save(); toast(`Created ${f.id}. Starting password: Welcome@123`); go("dir");
+}
+go("dash");
+</script>
+</body>
+</html>
